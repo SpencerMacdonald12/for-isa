@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+[hidden] { display: none !important; }
+</style>
+<title>Our Heart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&display=swap">
+<style>
+/* Layout: one full-screen stage. A canvas heart of LOVE YOU text is centered; once it dissolves, the together-for clock fades in over the same space. Single dark look by choice (neon on black). */
+:root {
+  --bg: #07040a;
+  --ink: #ffe3ee;
+  --muted: #c79bb0;
+  --pink: #ff4d8d;
+  --pink-soft: #ff9dbd;
+  --pink-deep: #b3124f;
+  --font: "Space Grotesk", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  overflow: hidden;
+}
+.stage {
+  position: relative;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.halo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 45% at 50% 47%, rgba(255, 77, 141, 0.22), rgba(179, 18, 79, 0.08) 55%, transparent 75%);
+  opacity: 0.85;
+  transition: opacity 1.6s ease;
+}
+.stage.dissolved .halo { opacity: 0.4; }
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#heart {
+  outline: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#heart:focus-visible {
+  outline: 2px solid var(--pink-soft);
+  outline-offset: -6px;
+}
+
+.clock {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 820px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity 0.35s ease, transform 0.35s ease, visibility 0s linear 0.35s;
+}
+.clock.on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 1.4s ease, transform 1.4s ease, visibility 0s;
+}
+.eyebrow {
+  margin: 0 0 1.8rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--pink-soft);
+}
+.units {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.8rem 0.5rem;
+}
+@media (min-width: 720px) {
+  .units { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.num {
+  display: block;
+  font-size: clamp(2.4rem, 11vw, 4.2rem);
+  font-weight: 300;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-shadow: 0 0 22px rgba(255, 77, 141, 0.65), 0 0 2px rgba(255, 200, 220, 0.5);
+}
+.lbl {
+  display: block;
+  margin-top: 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.since {
+  margin: 2.4rem 0 0;
+  font-size: 0.95rem;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  margin: 0;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--pink-soft);
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  pointer-events: none;
+}
+.hint.on { opacity: 0.7; }
+@media (prefers-reduced-motion: reduce) {
+  .clock, .clock.on, .hint, .halo { transition-duration: 0.01s; }
+}
+</style>
+
+</head>
+<body>
+<main class="stage" id="stage">
+  <div class="halo" aria-hidden="true"></div>
+  <canvas id="heart" tabindex="0" role="button" aria-pressed="false" aria-label="A heart made of love you messages. Activate it to see how long we have been together."></canvas>
+
+  <section class="clock" id="clock" aria-hidden="true">
+    <p class="eyebrow">Together for</p>
+    <div class="units" role="timer" aria-live="off">
+      <div><span class="num" id="n-years">0</span><span class="lbl" id="l-years">Years</span></div>
+      <div><span class="num" id="n-months">0</span><span class="lbl" id="l-months">Months</span></div>
+      <div><span class="num" id="n-days">0</span><span class="lbl" id="l-days">Days</span></div>
+      <div><span class="num" id="n-hours">00</span><span class="lbl" id="l-hours">Hours</span></div>
+      <div><span class="num" id="n-minutes">00</span><span class="lbl" id="l-minutes">Minutes</span></div>
+      <div><span class="num" id="n-seconds">00</span><span class="lbl" id="l-seconds">Seconds</span></div>
+    </div>
+    <p class="since" id="since"></p>
+  </section>
+
+  <p class="hint" id="hint">Tap the heart</p>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---- Edit this: the day you got together, in the viewer's local time. Month is 1 to 12.
+  const START = { year: 2026, month: 4, day: 3, hour: 0, minute: 0 };
+
+  const PHRASE = 'LOVE YOU';
+  const FONT_FAMILY = '"Space Grotesk", system-ui, sans-serif';
+
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = reduce ? 0.08 : 1;
+  const DUR_OUT = reduce ? 0.6 : 2.6;
+  const DUR_IN = reduce ? 0.6 : 2.4;
+  const SPIN_SPEED = 0.7; // radians per second, about one turn every 9 seconds
+  const DEPTH = 0.18;     // how much the middle bulges, as a fraction of the heart's half width
+  const WALL = 0.1;       // half thickness of the side wall, same units
+
+  const stage = document.getElementById('stage');
+  const heart = document.getElementById('heart');
+  const clockEl = document.getElementById('clock');
+  const hint = document.getElementById('hint');
+  const hctx = heart.getContext('2d');
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+  /* ---------- heart geometry (world units, y down) ---------- */
+  const N = 480;
+  const pts = [];
+  for (let i = 0; i <= N; i++) {
+    const t = (i / N) * Math.PI * 2;
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    pts.push([x, y]);
+  }
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const [x, y] of pts) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const c0x = (minX + maxX) / 2;
+  const c0y = (minY + maxY) / 2;
+  const tipY = maxY; // bottom point; every ring shrinks toward it
+  const cum = [0];
+  for (let i = 1; i <= N; i++) {
+    cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  }
+  const L0 = cum[N];
+
+  function at(f) {
+    const d = (((f % 1) + 1) % 1) * L0;
+    let lo = 0, hi = N;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (cum[m] <= d) lo = m; else hi = m;
+    }
+    const seg = cum[hi] - cum[lo] || 1;
+    const k = (d - cum[lo]) / seg;
+    return [
+      pts[lo][0] + (pts[hi][0] - pts[lo][0]) * k,
+      pts[lo][1] + (pts[hi][1] - pts[lo][1]) * k
+    ];
+  }
+
+  const SCALES = [];
+  for (let s = 1; s >= 0.1; s -= 0.055) SCALES.push(s);
+
+  /* ---------- state ---------- */
+  let W = 0, H = 0, dpr = 1, cx = 0, cy = 0, unit = 1, halfW = 1;
+  let parts = [];
+  let hitPoly = [];
+  let P = 1;          // 0 = heart formed, 1 = fully dissolved
+  let target = 0;
+  let last = performance.now();
+  let clockT = 0;
+  let spin = 0;
+  let drewEmpty = false;
+  let ready = false;
+  let clockTimer = 0;
+
+  // Each string, with its glow baked in, is drawn once here and stamped every frame. Much cheaper than redrawing text.
+  function makeSprite(fs, col, font) {
+    hctx.font = font;
+    const tw = hctx.measureText(PHRASE).width;
+    const pad = Math.ceil(fs * 0.8);
+    const w = Math.ceil(tw + pad * 2);
+    const h = Math.ceil(fs * 1.3 + pad * 2);
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w * dpr);
+    c.height = Math.ceil(h * dpr);
+    const x = c.getContext('2d');
+    x.scale(dpr, dpr);
+    x.font = font;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillStyle = col;
+    x.shadowColor = 'rgba(255, 60, 130, 0.9)';
+    x.shadowBlur = fs * 0.7 * dpr;
+    x.fillText(PHRASE, w / 2, h / 2);
+    x.shadowBlur = 0;
+    x.fillText(PHRASE, w / 2, h / 2);
+    return { c, w, h };
+  }
+
+  function build() {
+    W = heart.clientWidth;
+    H = heart.clientHeight;
+    if (!W || !H) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    heart.width = Math.round(W * dpr);
+    heart.height = Math.round(H * dpr);
+    unit = Math.min((W * 0.84) / (maxX - minX), (H * 0.66) / (maxY - minY));
+    halfW = ((maxX - minX) / 2) * unit;
+    cx = W / 2;
+    cy = H * 0.47;
+
+    const toScreen = (X, Y) => [cx + (X - c0x) * unit, cy + (Y - c0y) * unit];
+
+    parts = [];
+    const ringSprites = [];
+    SCALES.forEach((s, ri) => {
+      const fs = Math.max(6, unit * (0.55 + 0.4 * s));
+      const font = `700 ${fs.toFixed(2)}px ${FONT_FAMILY}`;
+      hctx.font = font;
+      const w = hctx.measureText(PHRASE).width;
+      const base = 56 + 22 * Math.pow(1 - s, 0.8);
+      const spr = [0, 1, 2, 3].map((v) =>
+        makeSprite(fs, `hsl(${340 + v * 2.7}, 100%, ${(base + v * 2).toFixed(1)}%)`, font));
+      ringSprites[ri] = spr;
+      const lenPx = s * L0 * unit;
+      const count = Math.max(4, Math.floor(lenPx / (w * 1.18)));
+      const off = (ri * 0.41) % 1;
+      // Pass 0 is the front and back shells; pass 1 fills the inside with a staggered layer so the middle is solid.
+      for (const pass of [0, 1]) {
+      for (let i = 0; i < count; i++) {
+        const f = (i + off + pass * 0.5) / count;
+        const [X, Y] = at(f);
+        const [ax, ay] = at(f - 0.002);
+        const [bx, by] = at(f + 0.002);
+        let ang = Math.atan2(by - ay, bx - ax);
+        if (Math.cos(ang) < 0) ang += Math.PI;
+        const sx = s * X;
+        const sy = tipY + s * (Y - tipY);
+        const [tx, ty] = toScreen(sx, sy);
+        let dx = tx - cx, dy = ty - cy;
+        const dl = Math.hypot(dx, dy) || 1;
+        dx /= dl; dy /= dl;
+        const light = 56 + 22 * Math.pow(1 - s, 0.8) + Math.random() * 6;
+        // The heart is an inflated pillow: outer ring sits at the rim, inner rings rise toward the viewer,
+        // and a sparser mirrored shell forms the back, so it has real volume when it turns.
+        // Thickness fades to zero toward the bottom tip, so every ring funnels into one point there.
+        const hN = clamp((tipY - sy) / (maxY - minY) / 0.6, 0, 1);
+        const taper = hN * hN * (3 - 2 * hN);
+        const zMag = halfW * taper * (WALL + Math.sqrt(Math.max(0, 1 - s * s)) * DEPTH);
+        const zs = pass === 0
+          ? ((ri === 0 || i % 2 === 0) ? [zMag, -zMag] : [zMag])
+          : (ri === 0 ? [] : [zMag * 0.5, -zMag * 0.5]);
+        for (const zz of zs) parts.push({
+          ring: ri,
+          u: f,
+          z: zz,
+          sp: spr[(Math.random() * 4) | 0],
+          tx, ty, ang,
+          a: 0.5 + Math.random() * 0.4,
+          d: (1 - s) * 0.55 + Math.random() * 0.2,
+          dx, dy,
+          dist: unit * (8 + Math.random() * 18) * motion,
+          px: -dy, py: dx,
+          sw: (Math.random() - 0.5) * unit * 10 * motion,
+          rise: unit * 3 * Math.random() * motion,
+          spin: (Math.random() - 0.5) * 1.6 * motion
+        });
+      }
+      }
+    });
+
+    // Extra layer on the side: a ring of text halfway between the front and back rims, offset by half a step.
+    {
+      const fs = Math.max(6, unit * 0.95);
+      const font = `700 ${fs.toFixed(2)}px ${FONT_FAMILY}`;
+      hctx.font = font;
+      const w = hctx.measureText(PHRASE).width;
+      const count = Math.max(4, Math.floor((L0 * unit) / (w * 1.18)));
+      for (let i = 0; i < count; i++) {
+        const f = (i + 0.5) / count;
+        const [X, Y] = at(f);
+        const [ax, ay] = at(f - 0.002);
+        const [bx, by] = at(f + 0.002);
+        let ang = Math.atan2(by - ay, bx - ax);
+        if (Math.cos(ang) < 0) ang += Math.PI;
+        const [tx, ty] = toScreen(X, Y);
+        let dx = tx - cx, dy = ty - cy;
+        const dl = Math.hypot(dx, dy) || 1;
+        dx /= dl; dy /= dl;
+        parts.push({
+          ring: 0,
+          u: f,
+          sp: ringSprites[0][(Math.random() * 4) | 0],
+          tx, ty, ang,
+          z: 0,
+          a: 0.5 + Math.random() * 0.4,
+          d: Math.random() * 0.2,
+          dx, dy,
+          dist: unit * (8 + Math.random() * 18) * motion,
+          px: -dy, py: dx,
+          sw: (Math.random() - 0.5) * unit * 10 * motion,
+          rise: unit * 3 * Math.random() * motion,
+          spin: (Math.random() - 0.5) * 1.6 * motion
+        });
+      }
+    }
+
+    hitPoly = [];
+    for (let i = 0; i < N; i += 4) {
+      const [sx, sy] = toScreen(pts[i][0], pts[i][1]);
+      hitPoly.push([cx + (sx - cx) * 1.12, cy + (sy - cy) * 1.12]);
+    }
+    drewEmpty = false;
+  }
+
+  function inHeart(x, y) {
+    let inside = false;
+    for (let i = 0, j = hitPoly.length - 1; i < hitPoly.length; j = i++) {
+      const xi = hitPoly[i][0], yi = hitPoly[i][1];
+      const xj = hitPoly[j][0], yj = hitPoly[j][1];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  /* ---------- drawing ---------- */
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    clockT += dt;
+    if (!ready) return;
+
+    if (target > P) P = Math.min(target, P + dt / DUR_OUT);
+    else if (target < P) P = Math.max(target, P - dt / DUR_IN);
+
+    if (P >= 1 && drewEmpty) return;
+
+    // The heart turns about its vertical axis, like a coin, with a little perspective.
+    spin += reduce ? 0 : dt * SPIN_SPEED;
+    const cs = Math.cos(spin), sn = Math.sin(spin);
+    const sxF0 = Math.max(Math.abs(cs), 0.04);
+    const tilt = 0.09 + (reduce ? 0 : Math.sin(clockT * 0.6) * 0.04);
+    const ct = Math.cos(tilt), st = Math.sin(tilt);
+    const camD = halfW * 6;
+
+    hctx.setTransform(1, 0, 0, 1, 0, 0);
+    hctx.clearRect(0, 0, heart.width, heart.height);
+    hctx.globalCompositeOperation = 'lighter';
+    hctx.textAlign = 'center';
+    hctx.textBaseline = 'middle';
+
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      const q = easeInOut(clamp((P - p.d * 0.55) / 0.45, 0, 1));
+      if (q >= 1) continue;
+      const shimmer = reduce ? 1 : 0.82 + 0.18 * Math.sin(clockT * 1.8 - p.ring * 0.55 + p.u * 12.566);
+      const alpha = p.a * shimmer * Math.pow(1 - q, 1.3);
+      if (alpha < 0.012) continue;
+      // 3D: turn about the vertical axis, tip toward the viewer a little, then project with perspective.
+      const X = p.tx - cx, Y = p.ty - cy, Z = p.z;
+      const X1 = X * cs + Z * sn;
+      const Z1 = -X * sn + Z * cs;
+      const Y2 = Y * ct - Z1 * st;
+      const Z2 = Y * st + Z1 * ct;
+      const persp = camD / (camD - Z2);
+      const shade = 0.55 + 0.45 * (clamp(Z2 / (halfW * 0.6), -1, 1) * 0.5 + 0.5);
+      const x = cx + X1 * persp + p.dx * p.dist * q + p.px * p.sw * q;
+      const y = cy + Y2 * persp + p.dy * p.dist * q + p.py * p.sw * q - p.rise * q;
+      const ang = p.ang + p.spin * q;
+      const co = Math.cos(ang), si = Math.sin(ang);
+      const sxF = sxF0 * persp, syF = persp;
+      hctx.setTransform(sxF * co * dpr, syF * si * dpr, -sxF * si * dpr, syF * co * dpr, x * dpr, y * dpr);
+      hctx.globalAlpha = Math.min(1, alpha * shade);
+      hctx.drawImage(p.sp.c, -p.sp.w / 2, -p.sp.h / 2, p.sp.w, p.sp.h);
+    }
+    hctx.setTransform(1, 0, 0, 1, 0, 0);
+    hctx.globalAlpha = 1;
+    hctx.globalCompositeOperation = 'source-over';
+
+    drewEmpty = P >= 1;
+  }
+
+  /* ---------- interaction ---------- */
+  function setHint() {
+    hint.textContent = target ? 'Tap anywhere to bring the heart back' : 'Tap the heart';
+  }
+
+  function toggle() {
+    target = target ? 0 : 1;
+    drewEmpty = false;
+    stage.classList.toggle('dissolved', target === 1);
+    heart.setAttribute('aria-pressed', String(target === 1));
+    clearTimeout(clockTimer);
+    if (target === 1) {
+      tick();
+      clockTimer = setTimeout(() => {
+        clockEl.classList.add('on');
+        clockEl.setAttribute('aria-hidden', 'false');
+      }, reduce ? 100 : 900);
+    } else {
+      clockEl.classList.remove('on');
+      clockEl.setAttribute('aria-hidden', 'true');
+    }
+    hint.classList.remove('on');
+    setTimeout(() => { setHint(); hint.classList.add('on'); }, 1400);
+  }
+
+  heart.addEventListener('click', (e) => {
+    const r = heart.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (target === 1 || inHeart(x, y)) toggle();
+  });
+  heart.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+  });
+  heart.addEventListener('pointermove', (e) => {
+    const r = heart.getBoundingClientRect();
+    const over = target === 1 || inHeart(e.clientX - r.left, e.clientY - r.top);
+    heart.style.cursor = over ? 'pointer' : 'default';
+  });
+
+  /* ---------- the clock ---------- */
+  const startDate = new Date(START.year, START.month - 1, START.day, START.hour || 0, START.minute || 0, 0);
+  const els = {};
+  ['years', 'months', 'days', 'hours', 'minutes', 'seconds'].forEach((k) => {
+    els[k] = { n: document.getElementById('n-' + k), l: document.getElementById('l-' + k) };
+  });
+  const sinceEl = document.getElementById('since');
+  const pad = (n) => (n < 10 ? '0' + n : String(n));
+
+  function diffParts(from, to) {
+    let y = to.getFullYear() - from.getFullYear();
+    let m = to.getMonth() - from.getMonth();
+    let d = to.getDate() - from.getDate();
+    let h = to.getHours() - from.getHours();
+    let mi = to.getMinutes() - from.getMinutes();
+    let s = to.getSeconds() - from.getSeconds();
+    if (s < 0) { s += 60; mi--; }
+    if (mi < 0) { mi += 60; h--; }
+    if (h < 0) { h += 24; d--; }
+    if (d < 0) { d += new Date(to.getFullYear(), to.getMonth(), 0).getDate(); m--; }
+    if (m < 0) { m += 12; y--; }
+    return { years: y, months: m, days: d, hours: h, minutes: mi, seconds: s };
+  }
+
+  let dateLabel = '';
+  try {
+    dateLabel = startDate.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  } catch (err) {
+    dateLabel = startDate.toDateString();
+  }
+
+  function tick() {
+    const now = new Date();
+    const over = now >= startDate;
+    const p = over ? diffParts(startDate, now) : { years: 0, months: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
+    const names = { years: 'Year', months: 'Month', days: 'Day', hours: 'Hour', minutes: 'Minute', seconds: 'Second' };
+    for (const k of Object.keys(els)) {
+      const v = p[k];
+      els[k].n.textContent = (k === 'hours' || k === 'minutes' || k === 'seconds') ? pad(v) : String(v);
+      els[k].l.textContent = names[k] + (v === 1 ? '' : 's');
+    }
+    const total = over ? Math.floor((now - startDate) / 86400000) : 0;
+    sinceEl.textContent = total.toLocaleString() + (total === 1 ? ' day' : ' days') + ' of us · since ' + dateLabel;
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  /* ---------- start ---------- */
+  let rz = 0;
+  new ResizeObserver(() => {
+    if (!ready) return;
+    cancelAnimationFrame(rz);
+    rz = requestAnimationFrame(build);
+  }).observe(stage);
+
+  const fontReady = (document.fonts && document.fonts.load)
+    ? Promise.race([
+        document.fonts.load('700 16px "Space Grotesk"').catch(() => {}),
+        new Promise((r) => setTimeout(r, 1500))
+      ])
+    : Promise.resolve();
+
+  fontReady.then(() => {
+    build();
+    ready = true;
+    last = performance.now();
+    setHint();
+    setTimeout(() => hint.classList.add('on'), 3200);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => build());
+  });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
